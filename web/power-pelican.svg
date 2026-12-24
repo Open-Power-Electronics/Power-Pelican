@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>Power-Pelican</title>
+  <path fill="#17261e" d="M5 57V24C5 12 12 5 23 5c8 0 14 5 16 12l20 9c3 1 4 5 2 8-7 12-24 16-38 8l-3 9c-1 4-5 7-10 7H6a1 1 0 0 1-1-1Z"/>
+  <path fill="#fff" d="M21 19 10 36h8l-6 15 16-20h-9Z"/>
+  <circle cx="27" cy="15" r="4.3" fill="#fff"/>
+  <circle cx="28" cy="15" r="2" fill="#17261e"/>
+  <path fill="#eff9ea" d="m27 21 9 1 20 8-30-4Z"/>
+  <path fill="#77ce51" d="m32 31 23 3c-6 7-18 10-29 4Z"/>
+</svg>

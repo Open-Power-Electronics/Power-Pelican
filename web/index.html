@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en" data-gallery="api/gallery">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f7f5">
+  <meta name="description" content="Explore PCB layouts drawn by different AI models from the same prompt.">
+  <title>Leaderboard · Power-Pelican · OpenPE</title>
+  <link rel="icon" href="power-pelican.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="site.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <svg class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="copy-icon" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h1"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></symbol>
+  </svg>
+  <header id="navigation">
+    <nav class="wrap" aria-label="Primary">
+      <a class="product" href="#leaderboard" aria-label="Power-Pelican">
+        <img src="power-pelican.svg" width="28" height="28" alt="">
+        <span>Power-Pelican</span>
+      </a>
+      <div class="pages">
+        <a class="nav-link" href="#leaderboard" aria-current="page">Leaderboard</a>
+        <a class="nav-link" href="#gallery">Gallery</a>
+        <a class="nav-link" href="#scoring">Scoring</a>
+      </div>
+      <div class="nav-actions">
+        <a class="github" href="https://github.com/Open-Power-Electronics" aria-label="OpenPE on GitHub">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z" /></svg>
+        </a>
+        <a class="wordmark" href="https://open-power-electronics.github.io/" aria-label="Back to OpenPE">
+          <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg>
+          <img src="openpe-mark.svg" width="19" height="19" alt="">
+          <span>OpenPE</span>
+        </a>
+      </div>
+    </nav>
+  </header>
+
+  <main class="wrap">
+    <div id="status" role="status">
+      <p>Loading drawings…</p>
+      <button id="retry" class="button" hidden>Reload</button>
+    </div>
+    <noscript>Enable JavaScript to view drawings.</noscript>
+    <div id="heading" hidden>
+      <div class="page-title">
+        <h1 id="page-title" tabindex="-1">Leaderboard</h1>
+        <select id="sets" aria-label="Select a drawing prompt" hidden></select>
+      </div>
+      <p class="score-note" id="score-note" hidden>Scores are just for fun. Circuit operation is unverified.</p>
+      <div class="prompt-line" id="prompt-line">
+        <span class="prompt-label">Prompt</span>
+        <p id="prompt"></p>
+        <button id="copy" aria-label="Copy prompt" title="Copy prompt"><svg class="icon" aria-hidden="true"><use href="#copy-icon"/></svg><span role="status">Copy</span></button>
+      </div>
+      <ul class="conditions" id="method-summary" aria-label="Generation method">
+        <li><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 17H5a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h14a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-8l-5 4zm1-7h10"/></svg><span id="selection-method"></span></li>
+        <li><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5a10 10 0 0 0 14 14m2-3A10 10 0 0 0 8 3m-6 9h10m5 0h5M12 2c2 2 3 4 3.5 8M9 9c-1 5 0 10 3 13m0 0 2-3M2 2l20 20"/></svg>No web search or tools</li>
+        <li><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m3 3 18 18M5 5a3 3 0 0 0-1 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2M9 3h5l6 6v5m-6-11v6h6M8 16h4"/></svg>No reference files sent</li>
+      </ul>
+    </div>
+
+    <section id="leaderboard" hidden aria-labelledby="page-title">
+      <div class="board-tools">
+        <label class="filter">
+          <svg class="icon" aria-hidden="true"><use href="#search"/></svg>
+          <input id="filter" type="search" placeholder="Find a model or provider" aria-label="Find a model or provider" autocomplete="off" spellcheck="false">
+        </label>
+        <output id="counts" for="filter" aria-label="Models shown"></output>
+      </div>
+      <div class="board-head row" aria-hidden="true">
+        <span class="rank-heading">Rank</span><span>Model</span><span>Score</span><span>Result</span>
+      </div>
+      <div id="rows"></div>
+      <p id="board-note" role="status"></p>
+    </section>
+
+    <section id="gallery" hidden aria-labelledby="page-title"></section>
+
+    <section id="scoring" hidden aria-labelledby="page-title">
+      <div class="weight-grid">
+        <section class="weight-card">
+          <h2>Code checks <span id="code-share"></span></h2>
+          <ol id="code-criteria"></ol>
+          <a class="source" href="https://www.ti.com/lit/ds/symlink/lmr71915.pdf#page=3" target="_blank" rel="noopener noreferrer">TI pin reference ↗</a>
+        </section>
+        <section class="weight-card">
+          <h2>Visual review <span id="visual-share"></span></h2>
+          <ol id="criteria"></ol>
+          <p id="judge-text"></p>
+        </section>
+      </div>
+      <div class="reviews" aria-label="Score breakdown">
+        <div id="review-head" class="review-row"></div>
+        <div id="reviews"></div>
+      </div>
+    </section>
+  </main>
+
+  <template id="ti-guide">
+    <figure class="drawing guide">
+      <div class="guide-images">
+        <button class="guide-main" aria-haspopup="dialog" aria-label="Enlarge Figure 4-2, top silkscreen">
+          <img src="snvu936a-fig-4-2.png" loading="lazy" alt="Top layer silkscreen with component labels from TI user guide SNVU936A, Figure 4-2">
+          <span>Fig. 4-2 · Top silkscreen</span>
+        </button>
+        <button aria-haspopup="dialog" aria-label="Enlarge Figure 4-3, top copper">
+          <img src="snvu936a-fig-4-3.png" loading="lazy" alt="Top layer copper layout from TI user guide SNVU936A, Figure 4-3">
+          <span><small>Fig. 4-3 · </small>Top copper</span>
+        </button>
+        <button aria-haspopup="dialog" aria-label="Enlarge Figure 4-4, first inner copper layer">
+          <img src="snvu936a-fig-4-4.png" loading="lazy" alt="First inner copper layer viewed from above, TI SNVU936A, Figure 4-4">
+          <span><small>Fig. 4-4 · </small>Inner copper 1</span>
+        </button>
+        <button aria-haspopup="dialog" aria-label="Enlarge Figure 4-5, second inner copper layer">
+          <img src="snvu936a-fig-4-5.png" loading="lazy" alt="Second inner copper layer viewed from above, TI SNVU936A, Figure 4-5">
+          <span><small>Fig. 4-5 · </small>Inner copper 2</span>
+        </button>
+        <button aria-haspopup="dialog" aria-label="Enlarge Figure 4-6, bottom copper viewed from below">
+          <img src="snvu936a-fig-4-6.png" loading="lazy" alt="Bottom copper viewed from below, TI SNVU936A, Figure 4-6">
+          <span><small>Fig. 4-6 · </small>Bottom copper</span>
+        </button>
+      </div>
+      <figcaption class="caption">
+        <span class="ref-badge">REF</span>
+        <span class="model"><span class="board-name">TI LMR71915EVM-FLBK</span><small>4-layer reference · Bottom copper shown from below</small></span>
+        <a class="button" href="https://www.ti.com/lit/ug/snvu936a/snvu936a.pdf#page=12" target="_blank" rel="noopener noreferrer">Full PDF ↗</a>
+      </figcaption>
+    </figure>
+  </template>
+
+  <template id="artwork">
+    <button class="drawing" aria-haspopup="dialog">
+      <span class="artboard"><img alt=""></span>
+      <span class="caption">
+        <span class="gallery-rank"></span>
+        <span class="model"></span>
+        <svg class="icon" aria-hidden="true"><use href="#expand"/></svg>
+      </span>
+    </button>
+  </template>
+  <template id="entry">
+    <details>
+      <summary class="row">
+        <span class="rank"></span>
+        <span class="artist"><img alt="" loading="lazy"><span class="model"></span></span>
+        <span class="score"></span>
+        <span class="view"><span>View</span><svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></span>
+      </summary>
+      <div class="details">
+        <div class="preview"></div>
+        <div class="result-info">
+          <a class="download">Download SVG <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+          <a class="breakdown">Score details <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
+        </div>
+      </div>
+    </details>
+  </template>
+
+  <template id="critique">
+    <details>
+      <summary class="review-row">
+        <span class="model"></span>
+        <strong class="total"></strong>
+        <svg class="icon" aria-hidden="true"><use href="#chevron"/></svg>
+      </summary>
+      <div class="details">
+        <div class="sample">
+          <div class="preview"></div>
+          <div class="comment"></div>
+        </div>
+        <div class="evidence"></div>
+      </div>
+    </details>
+  </template>
+
+  <footer class="wrap">
+    <span>Power-Pelican · OpenPE</span>
+    <a id="top-link" href="#leaderboard">Back to top ↑</a>
+  </footer>
+
+  <dialog id="viewer" aria-labelledby="view-title">
+    <div class="dialog-bar">
+      <h2 id="view-title" aria-live="polite"></h2>
+      <div id="view-runs" role="group" aria-label="Compare runs · Scores out of 100" hidden>
+        <button type="button" aria-keyshortcuts="1"><span>Run 1</span><strong></strong><small hidden>Best</small></button>
+        <button type="button" aria-keyshortcuts="2"><span>Run 2</span><strong></strong><small hidden>Best</small></button>
+        <button type="button" aria-keyshortcuts="3"><span>Run 3</span><strong></strong><small hidden>Best</small></button>
+      </div>
+      <button class="dismiss" aria-label="Close" autofocus><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button>
+    </div>
+    <div id="canvas">
+      <button id="viewer-image" aria-pressed="false" aria-label="Magnify drawing"><img alt="Enlarged layout" draggable="false"></button>
+    </div>
+  </dialog>
+</body>
+</html>

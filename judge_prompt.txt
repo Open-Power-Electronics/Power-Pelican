@@ -1,0 +1,8 @@
+Prompt match (40 points)
+Look for a top view of a two-layer board, the named controller in an eight-pin package, a recognizable Fly-Buck circuit and two distinct outputs. Give credit for visible features, not just claims in a title.
+
+Placement and routing (35 points)
+Check whether the input, switching stage, coupled inductor and outputs form a readable layout. Reward distinct pads, coherent component grouping and traces that visibly reach their targets. Deduct for obscured parts, unexplained gaps or ambiguous crossings.
+
+Labels and layers (25 points)
+Check that labels, pin markings and output names are legible, with enough contrast and space. Look for an unambiguous distinction between top and bottom copper, including layer changes.
