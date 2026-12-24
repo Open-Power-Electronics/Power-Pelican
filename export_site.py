@@ -58,10 +58,46 @@ def public_data(root: Path, selected=None):
     }
 
 
+def json_bytes(value):
+    return (json.dumps(value, ensure_ascii=False, separators=(",", ":")) + "\n").encode()
+
+
+def versioned(name, content):
+    return name + "?v=" + hashlib.sha256(content).hexdigest()[:12]
+
+
+def gallery_files(data):
+    """Keep rankings small and serve drawings as inert JSON, never as same-origin SVG documents."""
+    files = {}
+    rows = [dict(row) for row in data["rows"]]
+
+    def pack(name, drawings):
+        # A stale pack from a different deployment must never show a different model's drawing.
+        keys = {svg: hashlib.sha256(svg.encode("ascii")).hexdigest()[:24] for svg in drawings}
+        if not keys:
+            return {}
+        files[name] = json_bytes({key: svg for svg, key in keys.items()})
+        url = versioned(name, files[name])
+        return {svg: {"url": url, "key": key} for svg, key in keys.items()}
+
+    # Group nearby rows so scrolling needs only a few requests. Keep other runs off the
+    # critical path even when every winning drawing is visible.
+    for i, start in enumerate(range(0, len(rows), 4), 1):
+        group = rows[start:start + 4]
+        best = pack(f"best-{i}.json", (row["image"] for row in group))
+        runs = pack(f"runs-{i}.json", (svg for row in group for svg in row.get("other_images", {}).values()))
+        for row in group:
+            row["image"] = best[row["image"]]
+            if "other_images" in row:
+                row["other_images"] = {run: runs[svg] for run, svg in row["other_images"].items()}
+    files["gallery.json"] = json_bytes({**data, "rows": rows})
+    return files
+
+
 def assets(data):
     """Keep the live server and static page on the same HTML, JS and CSS."""
     files = {
-        "gallery.json": (json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n").encode(),
+        **gallery_files(data),
         "app.js": (WEB / "app.js").read_text(encoding="utf-8").encode(),
         "site.css": (WEB / "site.css").read_text(encoding="utf-8").encode(),
         "power-pelican.svg": (WEB / "power-pelican.svg").read_bytes(),
@@ -92,8 +128,11 @@ def assets(data):
     for name in ("gallery.json", "site.css", "app.js", *GUIDE_IMAGES):
         if page.count(f'"{name}"') != 1:
             raise ValueError(f"Expected a single reference to {name}.")
-        stamp = hashlib.sha256(files[name]).hexdigest()[:12]
-        page = page.replace(f'"{name}"', f'"{name}?v={stamp}"')
+        page = page.replace(f'"{name}"', f'"{versioned(name, files[name])}"')
+    # Match fetch()'s CORS mode so the browser can reuse this request.
+    manifest = versioned("gallery.json", files["gallery.json"])
+    page = page.replace('<link rel="stylesheet"', f'<link rel="preload" href="{manifest}" '
+                         'as="fetch" crossorigin>\n  <link rel="stylesheet"')
     if MARKER not in page or 'class="wordmark" href="/"' not in page:
         raise ValueError("Missing OpenPE navigation or export metadata.")
     files["index.html"] = page.encode()

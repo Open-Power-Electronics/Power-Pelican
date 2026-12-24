@@ -6,7 +6,7 @@ const viewer = $("viewer");
 let rows = [];
 let galleryItems = [];
 let currentDrawing;
-let ready = false;
+let round;
 let copyTimer;
 
 const providers = {
@@ -39,15 +39,81 @@ function showModel(element, model) {
   }
 }
 
-function artwork(row, caption = false) {
+// The local API includes the SVGs. Static exports reference small, versioned JSON files.
+const svgSource = data => typeof data === "string" ? "data:image/svg+xml;base64," + data : data;
+const packs = new Map();
+const requested = new WeakMap();
+
+async function drawingSource({url, key}) {
+  if (!packs.has(url)) {
+    const request = fetch(url).then(response => {
+      if (!response.ok) throw new Error("Missing drawings");
+      return response.json();
+    }).catch(error => {
+      packs.delete(url);
+      throw error;
+    });
+    packs.set(url, request);
+  }
+  const images = await packs.get(url);
+  if (typeof images[key] !== "string") {
+    packs.delete(url);
+    throw new Error("Drawing version mismatch");
+  }
+  return svgSource(images[key]);
+}
+
+async function showImage(img, source, download) {
+  requested.set(img, source);
+  let src = source;
+  if (typeof source !== "string") {
+    // The viewer reuses one image for all models and attempts, even during a slow fetch.
+    img.removeAttribute("src");
+    img.setAttribute("aria-busy", "true");
+    try {
+      src = await drawingSource(source);
+    } catch {
+      if (requested.get(img) === source) {
+        img.alt = "Drawing unavailable. Reopen to retry.";
+        img.removeAttribute("aria-busy");
+      }
+      return;
+    }
+    if (requested.get(img) !== source) return;
+  }
+  img.removeAttribute("aria-busy");
+  img.src = src;
+  if (download) {
+    download.href = src;
+    download.hidden = false;
+  }
+}
+
+const nearby = typeof IntersectionObserver === "function" && new IntersectionObserver(entries => {
+  for (const {target, isIntersecting} of entries) {
+    if (!isIntersecting) continue;
+    nearby.unobserve(target);
+    showImage(target, requested.get(target));
+  }
+}, {rootMargin: "160px 0px"});
+
+function thumbnail(img, source) {
+  if (!nearby) return showImage(img, source);
+  requested.set(img, source);
+  nearby.observe(img);
+}
+
+function artwork(row, caption = false, download) {
   const button = clone("artwork");
-  button.querySelector("img").src = row.src;
+  const img = button.querySelector("img");
   if (caption) {
+    thumbnail(img, row.src);
     showModel(button.querySelector(".model"), row.model);
     const rank = button.querySelector(".gallery-rank");
     if (row.rank != null) rank.textContent = "#" + String(row.rank).padStart(2, "0");
     else rank.remove();
   } else {
+    showImage(img, row.src, download);
     button.querySelector(".caption").remove();
   }
   button.setAttribute("aria-label", "Enlarge " + modelLabel(row.model) + (caption && row.rank ? ", rank " + row.rank : ""));
@@ -58,7 +124,9 @@ function artwork(row, caption = false) {
 function attachPreview(item, row) {
   item.addEventListener("toggle", () => {
     const preview = item.querySelector(".preview");
-    if (item.open && !preview.firstChild) preview.append(artwork(row));
+    if (item.open && (!preview.firstChild || !preview.querySelector("img").hasAttribute("src"))) {
+      preview.replaceChildren(artwork(row, false, item.querySelector(".download")));
+    }
     const label = item.querySelector(".view span");
     if (label) label.textContent = item.open ? "Close" : "View";
   });
@@ -69,7 +137,7 @@ function result(row) {
   item.querySelector(".rank").textContent = row.rank ?? "—";
   item.classList.toggle("first", row.rank === 1);
   showModel(item.querySelector(".model"), row.model);
-  item.querySelector(".artist img").src = row.src;
+  thumbnail(item.querySelector(".artist img"), row.src);
   const name = item.querySelector(".model");
   item.dataset.search = [row.model, name.firstChild.textContent, name.querySelector("small")?.textContent]
     .join(" ").toLowerCase();
@@ -88,7 +156,7 @@ function result(row) {
   }
   const link = item.querySelector(".download");
   link.download = row.model.replace(/[^\w.-]/g, "-") + ".svg";
-  link.href = row.src;
+  link.hidden = true;
   item.querySelector(".breakdown").href = "#scoring/" + encodeURIComponent(row.model);
   item.querySelector(".breakdown").hidden = !row.review && !row.code;
   attachPreview(item, row);
@@ -115,7 +183,6 @@ function textElement(tag, value) {
 }
 
 const formatScore = value => value == null ? "—" : value.toFixed(1);
-const svgSource = data => "data:image/svg+xml;base64," + data;
 
 function criteriaRows(target, parts, max) {
   $(target).replaceChildren(...parts.map(part => {
@@ -238,6 +305,12 @@ function display(data) {
   select.value = data.set;
   select.hidden = data.sets.length < 2;
   rows = data.rows.map(row => ({...row, src: svgSource(row.image)}));
+  round = data;
+  $("status").hidden = true;
+  route();
+}
+
+function renderGallery() {
   const prompt = $("prompt").textContent;
   const hasReference = /\bLMR71915F?\b/i.test(prompt) && /\bfly[- ]?buck\b/i.test(prompt) &&
     /\bdual[- ]output\b/i.test(prompt) && /\b(?:two|2)[- ]layer\b/i.test(prompt);
@@ -257,13 +330,6 @@ function display(data) {
     galleryItems = [...references, ...rows];
   }
   $("gallery").replaceChildren(...drawings);
-  $("filter").value = "";
-  $("rows").replaceChildren(...rows.map(result));
-  filterBoard();
-  renderScoring(data);
-  $("status").hidden = true;
-  ready = true;
-  route();
 }
 
 function showStatus(message) {
@@ -274,7 +340,7 @@ function showStatus(message) {
   $("leaderboard").hidden = true;
   $("gallery").hidden = true;
   $("scoring").hidden = true;
-  ready = false;
+  round = null;
 }
 
 function changeRound(group) {
@@ -288,7 +354,7 @@ function changeRound(group) {
 async function load(group) {
   try {
     const url = new URL(document.documentElement.dataset.gallery, document.baseURI);
-    if (group) url.searchParams.set("set", group);
+    if (group && url.pathname.endsWith("/api/gallery")) url.searchParams.set("set", group);
     const response = await fetch(url);
     const data = response.ok ? await response.json() : null;
     if (group && (response.status === 404 || (data && data.set !== group))) {
@@ -322,9 +388,9 @@ function showRun(run, moveFocus = false) {
     runButtons.forEach((button, i) => button.setAttribute("aria-pressed", String(run === i + 1)));
   }
   const img = $("canvas").querySelector("img");
-  img.src = alternate ? svgSource(item.other_images[run]) : item.src;
   const suffix = run ? ", run " + run + ", score " + formatScore(item.scores[run - 1]) : "";
   img.alt = item.model ? "PCB layout by " + modelLabel(item.model) + suffix : item.alt;
+  showImage(img, alternate ? svgSource(item.other_images[run]) : item.src);
   if (moveFocus) {
     const target = runPicker.hidden ? viewer.querySelector(".dismiss") : runButtons[run - 1];
     target.focus({preventScroll: true});
@@ -519,12 +585,20 @@ window.addEventListener("scroll", updateNavigation, {passive: true});
 updateNavigation();
 
 function route() {
-  if (!ready) return;
+  if (!round) return;
   if (viewer.open) viewer.close();
   const key = location.hash.slice(1);
-  const review = key.startsWith("scoring/") && $(key);
   const page = key === "scoring" || key.startsWith("scoring/") ? "scoring" :
     key === "gallery" || key === "all" ? "gallery" : "leaderboard";
+
+  if (page === "leaderboard" && !$("rows").firstChild) {
+    $("filter").value = "";
+    $("rows").replaceChildren(...rows.map(result));
+    filterBoard();
+  }
+  if (page === "gallery" && !$("gallery").firstChild) renderGallery();
+  if (page === "scoring" && !$("reviews").firstChild) renderScoring(round);
+  const review = key.startsWith("scoring/") && $(key);
 
   for (const name of Object.keys(pages)) $(name).hidden = name !== page;
   for (const link of document.querySelectorAll("a.nav-link")) {

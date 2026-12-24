@@ -9,7 +9,7 @@ const source = readFileSync(new URL("../web/app.js", import.meta.url), "utf8");
 function fixture(models = [
   {model: "a/one", src: "1", attempt: 2, scores: [67, 81.3, 69.9], other_images: {1: "A1", 3: "A3"}},
   {model: "b/two", src: "2", attempt: 3, scores: [0, 40, 50], other_images: {1: "B1", 2: "B2"}}
-]) {
+], requestDrawing = () => new Promise(() => {})) {
   const controls = new Map();
   function get(id) {
     if (!controls.has(id)) {
@@ -19,6 +19,7 @@ function fixture(models = [
         style: {}, classList: {add: name => classes.add(name), remove: name => classes.delete(name),
           contains: name => classes.has(name)},
         setAttribute(name, value) { this[name] = value; },
+        removeAttribute(name) { delete this[name]; },
         toggleAttribute(name, force) { this[name] = force; },
         focus() { context.document.activeElement = this; },
         querySelector: get, setPointerCapture() {},
@@ -50,7 +51,7 @@ function fixture(models = [
     document: {baseURI: "https://example.test/", getElementById: get, querySelectorAll: () => [],
       documentElement: {dataset: {gallery: "gallery.json"}}},
     window: new EventTarget(), location: {href: "https://example.test/"}, URL,
-    fetch: () => new Promise(() => {})
+    fetch: url => url instanceof URL ? new Promise(() => {}) : requestDrawing(url)
   };
   runInNewContext(source + `
     rows = models;
@@ -94,6 +95,48 @@ test("the viewer opens on the best run and compares scores without changing the 
   assert.equal(runs[0].querySelector("strong").textContent, "0.0");
   swipe(80, 260);
   assert.deepEqual([image(), selected(), best()], ["1", 2, 2]);
+});
+
+test("alternate drawings are requested on demand, shared and cannot overwrite a newer choice", async () => {
+  const pending = Promise.withResolvers();
+  const requests = [];
+  const {image, key, get} = fixture([
+    {model: "a/one", src: "winner", attempt: 2, scores: [10, 50, 20], other_images: {
+      1: {url: "runs.json", key: "first"}, 3: {url: "runs.json", key: "third"}
+    }}
+  ], url => { requests.push(url); return pending.promise; });
+  assert.deepEqual(requests, []);
+  key("1");
+  key("3");
+  assert.equal(get("img")["aria-busy"], "true");
+  assert.deepEqual(requests, ["runs.json"]);
+  key("2");
+  pending.resolve({ok: true, json: async () => ({first: "A1", third: "A3"})});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(image(), "winner");
+  key("3");
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(image(), "data:image/svg+xml;base64,A3");
+  assert.equal(get("img")["aria-busy"], undefined);
+  assert.deepEqual(requests, ["runs.json"]);
+});
+
+test("failed and out-of-date packs can be retried without displaying the wrong image", async () => {
+  const replies = [{ok: false}, {ok: true, json: () => ({outdated: "BAD"})},
+    {ok: true, json: () => ({expected: "OK"})}];
+  const {image, key, get} = fixture([
+    {model: "a/one", src: "winner", attempt: 2, scores: [10, 50, null],
+      other_images: {1: {url: "runs.json", key: "expected"}}}
+  ], async () => replies.shift());
+  for (let i = 0; i < 2; i++) {
+    key("1");
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(image(), undefined);
+    assert.match(get("img").alt, /unavailable/);
+  }
+  key("1");
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(image(), "data:image/svg+xml;base64,OK");
 });
 
 test("number keys select runs while arrows move to models or references", () => {

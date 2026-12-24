@@ -78,6 +78,8 @@ python export_site.py --site ..\open-power-electronics.github.io --check
 
 The [exporter](export_site.py) updates only `public/power-pelican/` in the local site checkout. It includes all three SVGs and totals per model plus the winning review. Raw responses, costs, measurement files and credentials stay local. The check is read-only. Deployment is separate.
 
+The static site preloads rankings from `gallery.json`. Groups of up to four models share a `best-*.json` file for visible previews and a separate `runs-*.json` file for alternate attempts. Publish the entire directory together.
+
 For a live service, use `arena:create_app` behind an HTTPS reverse proxy that preserves the Host header. Set `PELICAN_ORIGIN` to the external origin and `PELICAN_RESULTS` to a read-only directory containing only reviewed results. Keep credentials and raw responses outside that directory.
 
 ## Asset credits

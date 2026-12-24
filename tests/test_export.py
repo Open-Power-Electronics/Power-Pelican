@@ -70,9 +70,13 @@ class StaticSiteTests(unittest.TestCase):
         export_site.export(self.site, files)
         figures = [f"snvu936a-fig-4-{number}.png" for number in range(2, 7)]
         self.assertEqual(set(files), {"index.html", "app.js", "site.css", "mono.woff2",
-                                      "inter.woff2", "NOTICE.txt", "gallery.json", "power-pelican.svg", *figures})
+                                      "inter.woff2", "NOTICE.txt", "gallery.json", "best-1.json",
+                                      "power-pelican.svg", *figures})
         page = files["index.html"].decode()
-        self.assertIn('data-gallery="gallery.json?v=', page)
+        url = export_site.versioned("gallery.json", files["gallery.json"])
+        self.assertIn(f'data-gallery="{url}"', page)
+        self.assertIn(f'rel="preload" href="{url}" as="fetch" crossorigin', page)
+        self.assertNotIn("best-1.json", page)
         positions = [page.index(f'src="{name}?v=') for name in figures]
         self.assertEqual(positions, sorted(positions))
         notice = files["NOTICE.txt"].decode()
@@ -82,7 +86,9 @@ class StaticSiteTests(unittest.TestCase):
         self.assertIn('>REF</span>', page)
         self.assertNotIn("#00 REF", page)
         self.assertIn('href="https://www.ti.com/lit/ug/snvu936a/snvu936a.pdf#page=12"', page)
-        self.assertIn('class="wordmark" href="/" aria-label="Back to OpenPE"', page)
+        main_site = page.index('class="wordmark" href="/" aria-label="OpenPE website"')
+        self.assertLess(main_site, page.index('class="github"'))
+        self.assertNotIn("Back to OpenPE", page)
         self.assertIn('class="product" href="#leaderboard"', page)
         self.assertIn('src="power-pelican.svg"', page)
         self.assertIn('rel="icon" href="power-pelican.svg"', page)
@@ -99,6 +105,33 @@ class StaticSiteTests(unittest.TestCase):
         self.assertEqual(path.read_bytes(), b"stale")
         export_site.export(self.site, files)
         self.assertEqual(path.read_bytes(), files["gallery.json"])
+
+    def test_drawings_load_separately_and_reconstruct_every_reviewed_row(self):
+        data = export_site.public_data(self.results)
+        sample, = data["rows"]
+        rows = []
+        for i in range(6):
+            drawings = [base64.b64encode(f"<svg>{i}/{run}</svg>".encode()).decode() for run in (1, 2, 3)]
+            rows.append({**sample, "model": f"p/test-{i}", "image": drawings[1], "attempt": 2,
+                         "scores": [10, 18, 12], "other_images": {"1": drawings[0], "3": drawings[2]}})
+        data["rows"] = rows
+        files = export_site.assets(data)
+        state = json.loads(files["gallery.json"])
+
+        def drawing(ref, prefix):
+            name, _ = ref["url"].split("?")
+            self.assertTrue(name.startswith(prefix))
+            self.assertEqual(ref["url"], export_site.versioned(name, files[name]))
+            svg = json.loads(files[name])[ref["key"]]
+            self.assertNotIn(svg.encode(), files["gallery.json"])
+            return svg
+
+        self.assertNotEqual(state["rows"][0]["image"]["url"], state["rows"][-1]["image"]["url"])
+        for row in state["rows"]:
+            row["image"] = drawing(row["image"], "best-")
+            row["other_images"] = {run: drawing(ref, "runs-") for run, ref in row["other_images"].items()}
+        self.assertEqual(state, data)
+        self.assertEqual(export_site.assets(data), files)
 
     def test_incomplete_scores_and_unrelated_files_are_not_published(self):
         files = export_site.assets(export_site.public_data(self.results))
